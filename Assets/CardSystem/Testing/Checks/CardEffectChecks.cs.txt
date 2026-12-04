@@ -1,0 +1,62 @@
+// Play 모드에서 첫 드로우가 끝난 뒤 Unity CLI script eval로 실행한다.
+// 실행 예: unity command script eval --file <이 파일의 절대경로>
+var h = UnityEngine.Object.FindFirstObjectByType<HandManager>();
+var db = UnityEngine.Object.FindFirstObjectByType<CardDatabase>();
+var e = UnityEngine.Object.FindFirstObjectByType<CardEffectResolver>();
+var c = UnityEngine.Object.FindFirstObjectByType<DummyBattleContext>();
+var driver = UnityEngine.Object.FindFirstObjectByType<TurnTestController>();
+if (!UnityEngine.Application.isPlaying || !h.CanUseCards()) throw new System.Exception("Play 후 드로우를 기다려주세요.");
+driver.enabled = false;
+void Check(bool okay, string message) { if (!okay) throw new System.Exception(message); }
+void Reset() {
+ h.ExhaustAllHand(); e.ResetStage(); c.Health=40;c.Block=0;c.Mana=1000;
+ foreach(var target in c.enemies) ((DummyMonster)target).ResetDummy();
+ c.SelectedTarget=c.enemies[0];
+ db.CurrentDeck.drawPile.Clear();db.CurrentDeck.discardPile.Clear();db.CurrentDeck.exhaustPile.Clear();
+ for(int i=0;i<12;i++) db.CurrentDeck.drawPile.Add(db.FindCard("006").CreateCopy());
+}
+CardView Give(string id) {
+ var card=db.FindCard(id);h.GiveCard(card);
+ var views=UnityEngine.GameObject.Find("HandArea").GetComponentsInChildren<CardView>();
+ return views[views.Length-1];
+}
+void Play(string id, CardTarget target) {Check(h.UseCard(Give(id),target),"사용 실패 "+id);}
+float SumHP() {float hp=0;foreach(var target in c.enemies)hp+=target.Health;return hp;}
+int count=0;
+foreach(var card in db.cards) {
+ if(card.cardId=="312" || card.cardId=="316") continue;
+ Reset();
+ if(card.cardId=="107") {Give("106");Give("106");}
+ if(card.cardId=="108" || card.cardId=="111") Play("101",c.enemies[0]);
+ if(card.cardId=="315") {Give("001");Give("006");}
+ Play(card.cardId,c.enemies[0]);
+ Check(c.Mana>=0,"음수 마나 "+card.cardId);
+ Check(db.CurrentDeck.handCards.Count==UnityEngine.GameObject.Find("HandArea").GetComponentsInChildren<CardView>().Length,"손패 데이터/뷰 불일치 "+card.cardId);
+ float expected=0;
+ switch(card.cardId){case "001":case "101":case "304":expected=5;break;case "002":case "109":case "110":case "211":expected=3;break;case "003":case "005":case "201":case "203":expected=4;break;case "102":expected=2;break;case "105":expected=7;break;case "106":expected=1;break;case "204":expected=5;break;case "205":expected=6;break;}
+ if(expected>0)Check(c.enemies[0].Health==100-expected,"기본 피해 불일치 "+card.cardId);
+ if(card.cardId=="107")Check(db.CurrentDeck.handCards.Count==2 && db.CurrentDeck.handCards[0].cardId=="111" && db.CurrentDeck.exhaustPile.Count==2,"의식 변환 실패");
+ if(card.cardId=="111")Check(SumHP()==290,"재시전 피해/재귀 방지 실패");
+ if(card.cardId=="315")Check(SumHP()==295 && c.Block==4 && db.CurrentDeck.exhaustPile.Count==2,"불타는 손 실패");
+ count++;
+}
+// 연계, 비용, 소환, 상태와 차단의 실제 결과를 확인한다.
+Reset();Play("001",c.enemies[0]);Play("003",c.enemies[0]);Check(c.enemies[0].Health==90 && e.momentum==1,"전사 연계 실패");Play("005",c.enemies[0]);Check(c.enemies[0].Health==80 && e.momentum==0,"기세 소모 실패");
+Reset();c.Block=7;Play("001",c.enemies[0]);Play("004",c.enemies[0]);Check(c.Block==2 && c.enemies[0].Health==85,"방패 타격 연계 실패");
+Reset();c.Mana=0;var blocked=Give("001");Check(!h.UseCard(blocked,c.enemies[0]) && c.enemies[0].Health==100 && db.CurrentDeck.handCards.Count==1,"마나 검사 실패");
+Reset();Play("101",c.enemies[0]);Play("104",c.enemies[0]);c.Mana=0;Play("109",c.enemies[0]);Check(c.Mana==0 && c.enemies[0].Health==92 && e.nextSpellDiscount==0,"다음 주문 할인 실패");
+Reset();Play("209",null);Play("211",c.enemies[0]);Check(c.enemies[0].Health==91,"합동 사냥 추가 공격 실패");
+Reset();Play("209",null);Play("210",null);Play("201",c.enemies[0]);Check(c.enemies[0].Health==90 && e.archerEffects.nextHoundBonus==0,"으르렁 일회 버프 실패");
+Reset();Play("208",c.enemies[0]);float hp=c.Health;e.ResolveEnemyAction(c.enemies[0],6,false);Check(c.Health==hp && SumHP()==291 && !c.enemies[0].trap,"폭발 덫 실패");
+Reset();Play("305",null);e.ResolveEnemyAction(c.enemies[1],6,true);Check(c.Health==40,"주문 차단 실패");e.ResolveEnemyAction(c.enemies[1],6,true);Check(c.Health==34,"주문 차단 소모 실패");
+Reset();Play("306",c.enemies[1]);e.ResolveEnemyAction(c.enemies[1],6,true);Check(c.Health==40 && c.enemies[1].silenceTurns==0,"침묵 실패");
+Reset();Play("303",c.enemies[0]);e.ResolveEnemyAction(c.enemies[0],6,false,true);Check(c.Health==37,"무기 파괴 피해감소/치명타 금지 실패");
+Reset();Play("307",null);Play("001",c.enemies[0]);Check(c.enemies[0].poisonTurns==3,"중독 부여 실패");for(int i=0;i<3;i++)e.ResolveEnemyAction(c.enemies[0],0,false);Check(c.enemies[0].Health==86 && c.enemies[0].poisonTurns==0,"중독 지속 피해 실패");
+Reset();for(int i=0;i<5;i++)Play("314",c.enemies[0]);e.ResolveEnemyAction(c.enemies[0],6,false);Check(c.Health==40 && c.enemies[0].breakGauge==0,"브레이크 실패");
+Reset();Play("308",null);e.EndPlayerTurn();e.ResolveEnemyAction(c.enemies[0],6,false);Check(c.Health==40 && c.enemies[0].Health==94,"반사 실패");
+Reset();Play("012",null);e.ResolveEnemyAction(c.enemies[0],6,false);Check(c.Health==34 && c.enemies[0].Health==96 && !e.guaranteedCounter,"반격 실패");
+Reset();Play("311",c.enemies[0]);e.ResolveEnemyAction(c.enemies[0],6,false);Check(c.Health==40 && !c.enemies[0].IsAvailable(),"극장 밖 실패");e.BeginPlayerTurn();Check(c.enemies[0].IsAvailable(),"극장 복귀 실패");
+Reset();Play("101",c.enemies[0]);Play("108",null);Give("111");Play("315",null);Play("111",null);Check(db.CurrentDeck.handCards.Count<30,"재연/데우스/불타는 손 중첩 폭주");
+Reset();foreach(var target in c.enemies)target.outsideTurns=1;Give("303");Give("306");Give("311");Give("314");Play("315",null);Check(c.Health==40,"유효 대상 없는 자동 시전 실패");
+Reset();var untouched=Give("111");h.ChangeTurn(BattleTurn.Monster);Check(db.CurrentDeck.handCards.Count==1 && db.CurrentDeck.handCards[0].cardId=="111","미사용 데우스 유지 실패");
+return "PASS: 49 cards via HandManager, base damage, linked damage, costs, recursion, status, hounds, retained hand. 312/316 + next-turn checks are separate.";

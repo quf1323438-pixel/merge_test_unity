@@ -1,0 +1,18 @@
+// Play 모드: 중첩 효과, 광역/지속 피해, 실제 카드 사용/강화 UI 경계.
+var e=UnityEngine.Object.FindFirstObjectByType<CardEffectResolver>();var h=e.hand;var b=(DummyBattleContext)e.context;var db=e.database;
+UnityEngine.Object.FindFirstObjectByType<TurnTestController>().enabled=false;
+void Check(bool x,string m){if(!x)throw new System.Exception(m);}
+void Reset(){h.PrepareDeck(CharacterClass.Warrior);b.Health=40;b.Block=0;b.Mana=1000;foreach(var x in b.enemies)((DummyMonster)x).ResetDummy();b.SelectedTarget=b.enemies[0];}
+CardDefinition Card(string id,CardSeal seal=CardSeal.None){var c=db.FindCard(id).CreateCopy();if(seal!=CardSeal.None)c.TryAttachSeal(seal);return c;}
+void Use(string id,CardSeal seal=CardSeal.None){e.Use(Card(id,seal),b.enemies[0]);}
+var t=(DummyMonster)b.enemies[0];
+Reset();t.burnTurns=2;t.poisonTurns=2;t.outsideTurns=1;e.ResolveEnemyAction(t,6,false);Check(t.Health==94&&t.burnTurns==1&&t.poisonTurns==1&&b.Health==40,"퇴출 중 지속 피해만 남은 횟수를 소비하고 피해가 사라졌습니다.");
+Reset();e.stageProps.TryAcquire(StageProp.CrackedBell);Use("202",CardSeal.Collapse);Check(b.enemies[0].Health==94&&b.enemies[1].Health==94&&b.enemies[2].Health==94,"광역 붕괴 + 방울 피해 횟수 실패");
+Reset();Use("001");Use("006",CardSeal.AdLib);Check(e.NextChainStep==3&&b.Block==4,"일반/비연계 카드 애드리브 연계 번호 실패");
+Reset();Use("001",CardSeal.Spread);Use("111",CardSeal.Encore);Check(b.enemies[0].Health+b.enemies[1].Health+b.enemies[2].Health==262.5f,"앙콜 데우스/확산이 중첩되거나 누락됐습니다.");
+Reset();e.stageProps.TryAcquire(StageProp.CueSheet);e.BeginPlayerTurn();Use("001",CardSeal.Encore);Use("111",CardSeal.Encore);Use("006");e.EndPlayerTurn();b.Mana=8;e.BeginPlayerTurn();Check(b.Mana==9,"앙콜/재시전을 큐시트 직접 사용 횟수로 셌습니다.");
+Reset();h.PrepareDeck(CharacterClass.Archer);e.stageProps.TryAcquire(StageProp.SmokeBomb);e.archerEffects.companionCount=1;t.health=6;Use("206");Use("001");e.EndPlayerTurn();Check(e.stageProps.IsStealthed,"사냥개/직접 피해 처치 후 은신 준비 실패");
+Reset();e.stageProps.TryAcquire(StageProp.SmokeBomb);e.stageProps.TryAcquire(StageProp.HalfTicket);t.health=1;e.DamageEnemy(t,1);e.EndPlayerTurn();h.BeginStage();((DummyMonster)t).ResetDummy();e.BeginPlayerTurn();Check(e.ConsumeExtraDraw()==1&&!e.stageProps.IsStealthed,"새 전투 최초 턴/은신 초기화 실패");t.health=1;e.DamageEnemy(t,1);e.EndPlayerTurn();Check(e.stageProps.IsStealthed,"소품 전투당 횟수 초기화 실패");
+Reset();h.ChangeTurn(BattleTurn.Player);h.ExhaustAllHand();var d=db.CurrentDeck;d.drawPile.Clear();d.discardPile.Clear();for(int i=0;i<10;i++)d.drawPile.Add(Card("006"));var draw=Card("106");draw.drawBonus=2;e.Use(draw,t);Check(d.handCards.Count==3,"즉시 드로우 강화 실패");
+Reset();var serial=new CardDefinition{cardId="001",damageBonus=5,healBonus=2,blockBonus=3,breakBonus=4,drawBonus=1,upgradeCount=5};serial.TryAttachSeal(CardSeal.Encore);var copy=serial.CreateCopy();Check(copy.Seal==CardSeal.Encore&&copy.damageBonus==5&&copy.drawBonus==1&&copy.upgradeCount==5,"효과 생성 복사본의 강화 정보 유실");
+Reset();return "PASS: nested Encore/replay, AoE break, DOT outside, direct-use counts, stage resets and upgraded draw";

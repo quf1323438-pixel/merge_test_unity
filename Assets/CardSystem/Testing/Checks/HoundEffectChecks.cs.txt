@@ -1,0 +1,44 @@
+// Play 모드에서 실행. 사냥개 리팩토링의 직업 제한·공격 순서 검증.
+var hand = UnityEngine.Object.FindFirstObjectByType<HandManager>();
+var e = UnityEngine.Object.FindFirstObjectByType<CardEffectResolver>();
+var db = UnityEngine.Object.FindFirstObjectByType<CardDatabase>();
+var battle = UnityEngine.Object.FindFirstObjectByType<DummyBattleContext>();
+if (!UnityEngine.Application.isPlaying) throw new System.Exception("Play 모드에서 실행하세요.");
+UnityEngine.Object.FindFirstObjectByType<TurnTestController>().enabled = false;
+void Check(bool okay, string message) { if (!okay) throw new System.Exception(message); }
+void SetHounds(int count) { e.archerEffects.companionCount=count; }
+void Reset(CharacterClass job) {
+ hand.PrepareDeck(job);battle.Health=40;battle.Mana=1000;
+ foreach(var target in battle.enemies)((DummyMonster)target).ResetDummy();
+ battle.SelectedTarget=battle.enemies[0];
+}
+void Use(string id) {e.Use(db.FindCard(id),battle.enemies[0]);}
+Reset(CharacterClass.Warrior);SetHounds(1);Use("304");
+Check(battle.enemies[0].Health==95,"전사 일반 공격에서 사냥개가 발동했습니다.");
+Reset(CharacterClass.Mage);SetHounds(1);Use("304");
+Check(battle.enemies[0].Health==95,"마법사 일반 공격에서 사냥개가 발동했습니다.");
+Reset(CharacterClass.Archer);Use("304");
+Check(battle.enemies[0].Health==95,"사냥개가 없는데 추가 피해가 발생했습니다.");
+Reset(CharacterClass.Archer);Use("209");Use("304");
+Check(battle.enemies[0].Health==93,"궁수의 일반 공격 + 사냥개 공격 실패");
+Reset(CharacterClass.Archer);Use("212");Use("304");
+Check(battle.enemies[0].Health==93,"사냥개 카드212 소환 실패");
+Reset(CharacterClass.Archer);Use("209");Use("209");Use("209");Use("304");
+Check(battle.enemies[0].Health==91,"최대 사냥개 수 제한 실패");
+Reset(CharacterClass.Archer);Use("209");Use("201");
+Check(battle.enemies[0].Health==94,"궁수 직업 공격 + 사냥개 공격 실패");
+Reset(CharacterClass.Archer);Use("209");Use("206");
+Check(battle.enemies[0].Health==100,"피해 없는 공격 카드에서 사냥개가 발동했습니다.");
+Reset(CharacterClass.Archer);Use("209");Use("101");
+Check(battle.enemies[0].Health==95,"주문에서 사냥개가 발동했습니다.");
+Reset(CharacterClass.Archer);Use("209");Use("211");
+Check(battle.enemies[0].Health==91,"합동 사냥의 추가 공격/자동 공격 횟수 실패");
+Reset(CharacterClass.Archer);Use("209");Use("209");Use("211");
+Check(battle.enemies[0].Health==87,"사냥개 2마리의 합동 사냥 실패");
+Reset(CharacterClass.Archer);Use("209");Use("209");Use("210");Use("304");
+Check(battle.enemies[0].Health==87,"다음 타격 +4 버프가 한 번보다 많이 적용됐습니다.");
+Reset(CharacterClass.Archer);Use("209");((DummyMonster)battle.enemies[0]).health=5;Use("304");
+Check(battle.enemies[0].Health==0 && battle.enemies[1].Health+battle.enemies[2].Health==198,"주 공격으로 죽은 대상을 다른 살아 있는 대상으로 교체하지 못했습니다.");
+Reset(CharacterClass.Archer);Use("209");Use("210");e.ResetStage();Use("304");
+Check(battle.enemies[0].Health==95,"스테이지 초기화 후 사냥개/버프가 남았습니다.");
+return "PASS: 14 hound checks (job guard, Common/Archer attacks, non-damage, Spell, combo, buff, death retarget, reset)";
