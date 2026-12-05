@@ -1,0 +1,36 @@
+﻿characterClass,cardId,cardName,count
+Warrior,001,내려 베기,1
+Warrior,002,칼등 치기,1
+Warrior,003,밀어 붙이기,1
+Warrior,004,방패 타격,1
+Warrior,005,기세 분출,1
+Warrior,006,방패 무장,1
+Warrior,007,갑옷 장착,1
+Warrior,008,무거운 갑옷,1
+Warrior,009,방패 장착,1
+Warrior,010,광란,1
+Warrior,011,칼날 폭풍,1
+Warrior,012,격돌,1
+Mage,101,마력탄,1
+Mage,102,작은 불씨,1
+Mage,103,마력 보호막,1
+Mage,104,주문 가속,1
+Mage,105,마력 폭발,1
+Mage,106,제물,1
+Mage,107,의식,1
+Mage,108,재연,1
+Mage,109,화염구,1
+Mage,110,냉기 발산,1
+Mage,111,데우스 엑스 마키나,1
+Archer,201,견제 사격,1
+Archer,202,흩뿌린 화살,1
+Archer,203,틈새 사격,1
+Archer,204,후퇴 사격,1
+Archer,205,급소 관통,1
+Archer,206,조준,1
+Archer,207,덫,1
+Archer,208,폭발 덫,1
+Archer,209,사냥개다!,1
+Archer,210,으르렁,1
+Archer,211,합동 사냥,1
+Archer,212,사냥개,1
