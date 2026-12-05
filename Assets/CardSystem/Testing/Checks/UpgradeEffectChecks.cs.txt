@@ -1,0 +1,37 @@
+// Play 모드 전용. 인장/소품의 실제 효과와 한 장별 강화·스테이지 보존 검사.
+var e=UnityEngine.Object.FindFirstObjectByType<CardEffectResolver>();
+var hand=e.hand; var db=e.database; var b=(DummyBattleContext)e.context;
+UnityEngine.Object.FindFirstObjectByType<TurnTestController>().enabled=false;
+void Check(bool ok,string why){if(!ok)throw new System.Exception(why);}
+void Reset(){hand.PrepareDeck(CharacterClass.Warrior); b.Health=40;b.Block=0;b.Mana=1000; foreach(var x in b.enemies)((DummyMonster)x).ResetDummy();b.SelectedTarget=b.enemies[0];}
+CardDefinition Card(string id,CardSeal seal=CardSeal.None){var c=db.FindCard(id).CreateCopy();if(seal!=CardSeal.None)c.TryAttachSeal(seal);return c;}
+void Use(string id,CardSeal seal=CardSeal.None){e.Use(Card(id,seal),b.enemies[0]);}
+var target=(DummyMonster)b.enemies[0];
+Reset();target.block=10;Use("001",CardSeal.Pierce);Check(target.Health==95&&target.Block==10,"관통 실패");
+Reset();b.Mana=2;Use("001",CardSeal.Encore);Check(target.Health==90&&b.Mana==0,"앵콜 추가 비용/2회 실행 실패");
+Reset();b.Mana=1;Use("001",CardSeal.Encore);Check(target.Health==95&&b.Mana==0,"앵콜 비용 부족 시 1회만 실행해야 함");
+Reset();Use("001",CardSeal.Spread);Check(target.Health==92.5f&&b.enemies[1].Health==97.5f&&b.enemies[2].Health==97.5f,"확산 50% 1회 실패");
+Reset();Use("001",CardSeal.Collapse);Check(target.breakGauge==100&&target.Health==95,"붕괴 즉시 100 실패");
+Reset();Use("001");Use("005",CardSeal.AdLib);Check(target.Health==87&&e.NextChainStep==3,"애드리브 필요 연계 2 처리 실패");
+Reset();var marked=Card("206",CardSeal.Foreshadow);for(int i=0;i<4;i++)e.Use(marked,target);Check(target.Health==100,"복선 조기 처치");e.Use(marked,target);Check(target.Health==0,"복선 5회 즉사 실패");
+Reset();marked=Card("206",CardSeal.Foreshadow);for(int i=0;i<4;i++)e.Use(marked,target);e.Use(Card("206",CardSeal.Foreshadow),target);Check(target.Health==100,"복선이 같은 ID의 다른 카드와 횟수 공유");
+Reset();hand.ChangeTurn(BattleTurn.Player);hand.ExhaustAllHand();db.CurrentDeck.drawPile.Clear();db.CurrentDeck.discardPile.Clear();db.CurrentDeck.drawPile.Add(Card("001"));target.health=3;Use("001",CardSeal.CurtainCall);Check(db.CurrentDeck.handCards.Count==1&&db.CurrentDeck.handCards[0].freeUntilPlayed,"커튼콜 드로우/0비용 실패");var free=db.CurrentDeck.handCards[0];Check(e.GetCost(free)==0,"커튼콜 0비용 계산 실패");e.Use(free,b.enemies[1]);Check(!free.freeUntilPlayed&&e.GetCost(free)==1,"0비용 소비/복구 실패");
+Reset();e.stageProps.TryAcquire(StageProp.WhiteGlove);Use("001");Use("003");Check(b.Block==2,"장갑 연계2 방어2 실패");Use("001");Use("003");Check(b.Block==2,"장갑 매 턴 1회 제한 실패");
+Reset();e.stageProps.TryAcquire(StageProp.ApplauseSign);int mana=b.Mana;Use("003");Use("005");Check(b.Mana==mana-4,"팻말이 1 없는 2→3에서 발동");Use("001");Use("003");Use("005");Check(b.Mana==mana-8,"팻말 1→2→3 마나1 실패");
+Reset();e.stageProps.TryAcquire(StageProp.CrackedBell);target.breakGauge=99;e.AddBreak(target,1);e.AddBreak(target,50);Check(b.enemies[1].Health==98&&b.enemies[2].Health==98,"방울 1회/다른 적만 피해2 실패");
+Reset();e.stageProps.TryAcquire(StageProp.WoodenSword);target.block=30;Use("001");Use("001");Check(target.Health==100&&target.breakGauge==2,"나무칼 완전 방어/턴당1회 실패");
+Reset();e.stageProps.TryAcquire(StageProp.HalfTicket);e.BeginPlayerTurn();Check(e.ConsumeExtraDraw()==1,"반쪽표 첫턴 추가1 실패");e.EndPlayerTurn();e.BeginPlayerTurn();Check(e.ConsumeExtraDraw()==0,"반쪽표 2턴 중복");
+Reset();e.stageProps.TryAcquire(StageProp.CueSheet);e.BeginPlayerTurn();Use("006");Use("006");Use("006");e.EndPlayerTurn();b.Mana=8;e.BeginPlayerTurn();Check(b.Mana==9,"큐시트 정확히3장 조건 실패");e.EndPlayerTurn();b.Mana=8;e.BeginPlayerTurn();Check(b.Mana==8,"큐시트 0장 턴에서도 발동");
+Reset();e.stageProps.TryAcquire(StageProp.SmokeBomb);target.health=3;Use("001");e.EndPlayerTurn();e.ResolveEnemyAction(b.enemies[1],50,false);e.ResolveEnemyAction(b.enemies[2],50,true);Check(b.Health==40,"연막탄 다음 적턴 은신 실패");e.BeginPlayerTurn();e.ResolveEnemyAction(b.enemies[1],6,false);Check(b.Health==34,"은신이 다음 플레이어턴에도 유지");((DummyMonster)b.enemies[1]).health=1;e.DamageEnemy(b.enemies[1],1);e.EndPlayerTurn();e.ResolveEnemyAction(b.enemies[2],6,false);Check(b.Health==28,"연막탄 전투당1회 제한 실패");
+Reset();e.stageProps.TryAcquire(StageProp.SmokeBomb);target.health=1;e.DamageEnemy(target,1);e.EndPlayerTurn();e.ResolveEnemyAction(b.enemies[1],6,false);Check(b.Health==40,"비카드 피해 처치 소품 실패");
+Reset();e.stageProps.TryAcquire(StageProp.WhiteGlove);Check(!e.stageProps.TryAcquire(StageProp.WhiteGlove),"소품 중복 획득");hand.BeginStage();Check(e.stageProps.Has(StageProp.WhiteGlove),"다음 스테이지 소품 유실");hand.PrepareDeck(CharacterClass.Warrior);Check(e.stageProps.owned.Count==0,"새게임 소품 초기화 실패");
+Reset();var owned=db.CurrentDeck.drawPile[0];owned.TryAttachSeal(CardSeal.Pierce);owned.damageBonus=4;db.CurrentDeck.drawPile.Remove(owned);db.CurrentDeck.exhaustPile.Add(owned);var generated=Card("001");generated.temporary=true;db.CurrentDeck.handCards.Add(generated);hand.BeginStage();Check(db.CurrentDeck.drawPile.Contains(owned)&&owned.Seal==CardSeal.Pierce&&owned.damageBonus==4,"스테이지 이동 강화/소멸복구 실패");Check(!db.CurrentDeck.drawPile.Contains(generated),"생성카드가 다음 스테이지에 남음");
+var go=new UnityEngine.GameObject("UpgradeRulesCheck");var rules=go.AddComponent<CardUpgradeRules>();
+Reset();var upgraded=Card("002");var sibling=Card("002");Check(rules.TryUpgrade(upgraded,CardUpgradeStat.Damage)&&upgraded.damageBonus==2&&upgraded.breakBonus==0,"한 번에 한 항목만 강화 실패");Check(sibling.damageBonus==0&&db.FindCard("002").damageBonus==0,"강화 원본/다른 장 공유");rules.damageIncrease=3;rules.TryUpgrade(upgraded,CardUpgradeStat.Damage);Check(upgraded.damageBonus==5,"N 변경 후 강화량 실패");rules.TryUpgrade(upgraded,CardUpgradeStat.Break);e.Use(upgraded,target);Check(target.Health==92&&target.breakGauge==25,"강화 직접 피해/브레이크 적용 실패");Check(!rules.TryUpgrade(upgraded,CardUpgradeStat.Heal),"없는 효과 강화 허용");
+Reset();upgraded=Card("006");rules.TryUpgrade(upgraded,CardUpgradeStat.Block);e.Use(upgraded,target);Check(b.Block==6,"방어 강화 실패");
+Reset();upgraded=Card("302");rules.TryUpgrade(upgraded,CardUpgradeStat.Heal);b.Health=10;e.Use(upgraded,target);Check(b.Health==18,"회복 강화 실패");
+Reset();upgraded=Card("301");rules.TryUpgrade(upgraded,CardUpgradeStat.Heal);b.Health=10;e.Use(upgraded,target);e.BeginPlayerTurn();Check(b.Health==24,"예약 회복 강화 실패");
+Reset();upgraded=Card("313");rules.TryUpgrade(upgraded,CardUpgradeStat.Block);e.Use(upgraded,target);e.EndPlayerTurn();Check(b.Block==6,"예약 방어 강화 실패");
+Reset();upgraded=Card("312");rules.TryUpgrade(upgraded,CardUpgradeStat.Draw);e.Use(upgraded,target);Check(e.ConsumeExtraDraw()==4,"예약 드로우 강화 실패");
+UnityEngine.Object.Destroy(go);Reset();
+return "PASS: seals 7, props 7, upgrade stats 5, instance isolation and stage/run persistence";

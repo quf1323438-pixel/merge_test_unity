@@ -1,0 +1,17 @@
+// Edit 모드에서도 실행 가능한 카드 한 장의 상태 검사.
+void Check(bool okay, string message) { if (!okay) throw new System.Exception(message); }
+var sealType = typeof(CardDefinition).Assembly.GetType("CardSeal");
+Check(sealType != null, "인장을 카드 한 장에 부여할 수 있어야 합니다 (CardSeal 없음).");
+var attach = typeof(CardDefinition).GetMethod("TryAttachSeal");
+Check(attach != null, "인장 부여 기능이 없습니다.");
+var original = new CardDefinition { cardId="001", cost=1 };
+var other = original.CreateCopy();
+var pierce = System.Enum.Parse(sealType,"Pierce");
+var encore = System.Enum.Parse(sealType,"Encore");
+Check((bool)attach.Invoke(original,new object[]{pierce}), "첫 인장 부여 실패");
+Check(!(bool)attach.Invoke(original,new object[]{encore}), "이미 있는 인장을 교체했습니다.");
+var seal = typeof(CardDefinition).GetProperty("Seal");
+Check(seal.GetValue(other).ToString()=="None", "같은 ID 카드끼리 인장을 공유합니다.");
+var reset = typeof(Deck).GetMethod("ResetForStage");
+Check(reset != null, "다음 스테이지에 소유 카드를 보존할 방법이 없습니다.");
+return "PASS: individual seal attachment and replacement guard";
