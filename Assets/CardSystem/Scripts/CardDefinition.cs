@@ -20,6 +20,8 @@ public class CardDefinition
     public int upgradeCount;
     public float damageBonus, healBonus, blockBonus, breakBonus;
     public int drawBonus;
+    public int costReduction;
+    public float criticalChanceBonus; // 퍼센트 단위: 5는 5%p
     public bool temporary;
     public bool freeUntilPlayed;
 
@@ -51,6 +53,8 @@ public class CardDefinition
         copy.blockBonus = blockBonus;
         copy.breakBonus = breakBonus;
         copy.drawBonus = drawBonus;
+        copy.costReduction = costReduction;
+        copy.criticalChanceBonus = criticalChanceBonus;
         copy.temporary = temporary;
         // 0코스트는 그 한 장의 일시 상태이므로 새 복사본에는 넘기지 않는다.
         return copy;

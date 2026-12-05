@@ -5,6 +5,7 @@ using UnityEngine.Splines;
 
 public class HandManager : MonoBehaviour
 {
+    public TurnManager turnManager;
     [SerializeField]
     private CardDatabase cardDatabase;
 
@@ -81,6 +82,15 @@ public class HandManager : MonoBehaviour
         if (effects != null) effects.ResetStage();
     }
 
+    // 전투 종료는 턴 종료와 다르다. 종료 효과를 다시 실행하지 않고 정리만 한다.
+    public void FinishBattle()
+    {
+        StopDrawing();
+        CurrentTurn = BattleTurn.Monster;
+        ClearHandObjects();
+        if (cardDatabase.CurrentDeck != null) cardDatabase.CurrentDeck.ResetForStage();
+    }
+
     private void ClearHandObjects()
     {
         for (int i = 0; i < handCards.Count; i++)
@@ -132,6 +142,7 @@ public class HandManager : MonoBehaviour
 
     public bool CanUseCards()
     {
+        if (turnManager != null && !turnManager.IsBattleRunning) return false;
         if (effects != null && (effects.StageEnded || effects.context.Health <= 0)) return false;
         return isActiveAndEnabled && CurrentTurn == BattleTurn.Player && !IsDrawing;
     }
@@ -244,6 +255,12 @@ public class HandManager : MonoBehaviour
         RemoveHandObject(view.gameObject);
         if (effects != null) effects.Use(card, target);
         deck.discardPile.Add(card);
+        // 효과와 카드 이동이 모두 끝나야 턴 종료를 요청한다.
+        if (effects != null && effects.ConsumeEndTurnRequest())
+        {
+            if (turnManager != null) turnManager.RequestEndPlayerTurn();
+            else ChangeTurn(BattleTurn.Monster); // 이전 단독 카드 테스트용
+        }
         Debug.Log("카드 사용 / ID: " + card.cardId + " / 이름: " + card.cardName + " / 효과: " + card.description);
         return true;
     }

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum CardUpgradeStat { Damage, Heal, Block, Break, Draw }
+public enum CardUpgradeStat { Damage, Heal, Block, Break, Draw, Cost, Critical }
 
 // 여기의 N을 수정하면 이후 강화에 적용된다. 이미 강화한 카드의 수치는 유지한다.
 public class CardUpgradeRules : MonoBehaviour
@@ -12,12 +12,18 @@ public class CardUpgradeRules : MonoBehaviour
     [Min(0)] public float breakIncrease = 5;  // N4: 카드 고유 브레이크 증가
     [Min(0)] public int drawIncrease = 1;     // N5: 드로우
 
+    [Min(0)] public int costDecrease = 1;
+    [Min(0)] public float criticalIncrease = 5; // 퍼센트 포인트
+
     public bool CanUpgrade(CardDefinition card, CardUpgradeStat stat)
     {
         if (card == null) return false;
         string id = card.cardId;
         switch (stat)
         {
+            case CardUpgradeStat.Cost: return card.cost - card.costReduction > 0;
+            case CardUpgradeStat.Critical:
+                return card.criticalChanceBonus < 100 && CanUpgrade(card, CardUpgradeStat.Damage);
             case CardUpgradeStat.Damage:
                 switch (id)
                 {
@@ -55,6 +61,12 @@ public class CardUpgradeRules : MonoBehaviour
             case CardUpgradeStat.Draw:
                 if (drawIncrease <= 0) return false;
                 card.drawBonus += drawIncrease; break;
+            case CardUpgradeStat.Cost:
+                if (costDecrease <= 0) return false;
+                card.costReduction = Mathf.Min(card.cost, card.costReduction + costDecrease); break;
+            case CardUpgradeStat.Critical:
+                if (criticalIncrease <= 0) return false;
+                card.criticalChanceBonus = Mathf.Min(100, card.criticalChanceBonus + criticalIncrease); break;
             default: return false;
         }
         card.upgradeCount++;

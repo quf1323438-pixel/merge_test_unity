@@ -26,6 +26,8 @@ public class CardView : MonoBehaviour
         if (card.blockBonus > 0) text += "방어 +" + card.blockBonus + " ";
         if (card.breakBonus > 0) text += "브레이크 +" + card.breakBonus + " ";
         if (card.drawBonus > 0) text += "드로우 +" + card.drawBonus + " ";
+        if (card.costReduction > 0) text += "비용 -" + card.costReduction + " ";
+        if (card.criticalChanceBonus > 0) text += "치명타 +" + card.criticalChanceBonus + "%p ";
         if (card.freeUntilPlayed) text += "\n다음 사용 0코스트";
         upgradeLabel.text = text;
         upgradeLabel.transform.parent.gameObject.SetActive(text.Length > 0);

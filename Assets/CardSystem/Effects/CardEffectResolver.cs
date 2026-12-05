@@ -109,7 +109,7 @@ public class CardEffectResolver : MonoBehaviour
     public int GetCost(CardDefinition card)
     {
         if (card.freeUntilPlayed) return 0;
-        int cost = card.cost;
+        int cost = card.cost - card.costReduction;
         if (focus && card.chainStep > 0) cost--;
         if (card.cardCategory == "Spell") cost -= nextSpellDiscount;
         return Mathf.Max(0, cost);
@@ -160,7 +160,7 @@ public class CardEffectResolver : MonoBehaviour
         lastStep = step;
         if (endAfterThis) RequestEndTurn();
         // 자동 시전 묶음까지 끝내고 방어·반사 예약을 적용한 뒤 턴을 넘긴다.
-        if (endTurnRequested) hand.ChangeTurn(BattleTurn.Monster);
+        // HandManager가 사용한 카드를 버린 뒤 종료 요청을 가져간다.
     }
 
     // 효과만 재실행한다. 사용 횟수·이력·연계 진행은 Use에서 한 번만 처리한다.
@@ -188,8 +188,9 @@ public class CardEffectResolver : MonoBehaviour
         activeCard = card;
         critical = dealtDamage = false;
         sealEffects.BeforeEffect(this, card, target, NeedsTarget(card, linked));
-        if (linked && (card.cardId == "203" || (card.cardId == "205" && target == prey)))
-            critical = Random.value < 0.15f;
+        float chance = card.criticalChanceBonus;
+        if (linked && (card.cardId == "203" || (card.cardId == "205" && target == prey))) chance += 15;
+        if (chance > 0) critical = Random.value < Mathf.Clamp(chance, 0, 100) / 100f;
 
         if (card.characterClass == CharacterClass.Warrior) WarriorCardEffects.Apply(this, card, target, linked);
         else if (card.characterClass == CharacterClass.Mage) MageCardEffects.Apply(this, card, target, linked);
@@ -310,6 +311,13 @@ public class CardEffectResolver : MonoBehaviour
     }
 
     public void RequestEndTurn() { endTurnRequested = true; }
+
+    public bool ConsumeEndTurnRequest()
+    {
+        bool requested = endTurnRequested;
+        endTurnRequested = false;
+        return requested;
+    }
 
     private void ApplyCommon(CardDefinition card, CardTarget target)
     {

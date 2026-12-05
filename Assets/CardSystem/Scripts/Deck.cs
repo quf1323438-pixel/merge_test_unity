@@ -19,6 +19,13 @@ public class Deck
         return cards;
     }
 
+    // 같은 ID가 아니라 선택한 실제 카드 한 장을 제거한다.
+    public bool RemoveOwnedCard(CardDefinition card)
+    {
+        if (card == null || card.temporary) return false;
+        return drawPile.Remove(card) || handCards.Remove(card) || discardPile.Remove(card) || exhaustPile.Remove(card);
+    }
+
     private void AddOwnedCards(List<CardDefinition> cards, List<CardDefinition> pile)
     {
         for (int i = 0; i < pile.Count; i++)
